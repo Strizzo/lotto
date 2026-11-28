@@ -27,7 +27,7 @@ class HotColdAnalysis(BaseAnalysis):
                     num_counts[row[f'number{i}']] += 1
             
             # Calculate expected appearances in window
-            expected = size * NUMBERS_PER_DRAW / TOTAL_NUMBERS
+            expected = len(recent_draws) * NUMBERS_PER_DRAW / TOTAL_NUMBERS
             
             # Find hot and cold numbers
             hot_numbers = [num for num, count in num_counts.items() if count > expected * 1.5]
@@ -37,7 +37,7 @@ class HotColdAnalysis(BaseAnalysis):
             results[size] = {
                 'hot': sorted(hot_numbers),
                 'cold': sorted(cold_numbers),
-                'expected_frequency': expected / size
+                'expected_frequency': NUMBERS_PER_DRAW / TOTAL_NUMBERS
             }
         
         return results

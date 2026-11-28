@@ -1,9 +1,9 @@
-from scipy.special import comb as binom
+from lotto.utils.combinatorics import ticket_probability
 from lotto.strategies.base import BaseStrategy
 from lotto.analysis.frequency import FrequencyAnalysis
 from lotto.analysis.gap import GapAnalysis
 from lotto.strategies.kelly import kelly_criterion, normalize_kelly_fractions, allocate_budget
-from lotto.constants import PAYOUTS, BET_TYPES, TOTAL_NUMBERS
+from lotto.constants import PAYOUTS, BET_TYPES
 
 class CyclesStrategy(BaseStrategy):
     """
@@ -31,7 +31,7 @@ class CyclesStrategy(BaseStrategy):
         - Expected value for €1 bet
         """
         # Theoretical probability for a purely random draw
-        theoretical_prob = 1 / binom(TOTAL_NUMBERS, k)
+        theoretical_prob = ticket_probability(k)
         
         # If we have historical data showing a frequency different from theoretical,
         # we assume this indicates non-randomness (as per the premise)

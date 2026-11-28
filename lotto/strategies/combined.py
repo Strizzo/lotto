@@ -29,6 +29,10 @@ class CombinedStrategy(BaseStrategy):
             if bets:
                 all_bets.extend(bets)
         
+        return self.combine(all_bets)
+
+    def combine(self, all_bets):
+        """Merge already generated component portfolios for the same date."""
         # If no positive EV bets found, return empty list
         if not all_bets:
             return []
@@ -40,7 +44,7 @@ class CombinedStrategy(BaseStrategy):
             
             # If this bet has a higher EV than a previous duplicate, or is new
             if key not in unique_bets or bet['expected_value'] > unique_bets[key]['expected_value']:
-                unique_bets[key] = bet
+                unique_bets[key] = bet.copy()
         
         # Convert back to list and sort by expected value
         unique_bets = list(unique_bets.values())

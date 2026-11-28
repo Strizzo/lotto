@@ -1,7 +1,7 @@
 from collections import defaultdict
-import pandas as pd
+from itertools import combinations
+from lotto.data.loader import NUMBER_COLUMNS
 from lotto.analysis.base import BaseAnalysis
-from lotto.utils.combinatorics import get_draw_combinations
 
 class GapAnalysis(BaseAnalysis):
     """
@@ -26,9 +26,8 @@ class GapAnalysis(BaseAnalysis):
         all_gaps = defaultdict(list)
         
         # Process draws from oldest to newest
-        for _, row in df_sorted.iterrows():
-            date = row['date']
-            combs = get_draw_combinations(row, self.k)
+        for date, *numbers in df_sorted[['date', *NUMBER_COLUMNS]].itertuples(index=False, name=None):
+            combs = combinations(sorted(numbers), self.k)
             
             # For each combination drawn in this draw
             for comb in combs:

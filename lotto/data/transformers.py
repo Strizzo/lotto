@@ -73,7 +73,7 @@ def add_draw_statistics(df):
     
     return df
 
-def add_lag_features(df, lags=[1, 2, 3], wheels=None):
+def add_lag_features(df, lags=(1, 2, 3), wheels=None):
     """
     Add lagged features for each wheel.
     
@@ -101,12 +101,10 @@ def add_lag_features(df, lags=[1, 2, 3], wheels=None):
                 lag_col_name = f'{wheel}_lag{lag}_{col_name}'
                 
                 # Create lagged column
-                wheel_data[lag_col_name] = wheel_data[col_name].shift(lag)
+                df.loc[wheel_data.index, lag_col_name] = wheel_data[col_name].shift(lag)
             
             # Add lag date for reference
-            wheel_data[f'{wheel}_lag{lag}_date'] = wheel_data['date'].shift(lag)
+            df.loc[wheel_data.index, f'{wheel}_lag{lag}_date'] = wheel_data['date'].shift(lag)
         
-        # Update original dataframe
-        df.update(wheel_data)
     
     return df

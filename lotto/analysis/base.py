@@ -15,7 +15,7 @@ class BaseAnalysis(ABC):
             self.df = self.df[self.df['wheel'] == wheel]
         
         if last_n_draws is not None:
-            self.df = self.df.head(last_n_draws)
+            self.df = self.df.sort_values('date', ascending=False, kind='stable').head(last_n_draws)
     
     @abstractmethod
     def analyze(self):

@@ -5,6 +5,11 @@ class BaseStrategy(ABC):
     
     def __init__(self, df, budget, wheel=None, last_n_draws=None):
         """Initialize the strategy."""
+        if wheel is not None:
+            df = df[df.wheel == wheel]
+        if last_n_draws is not None and df.date.nunique() > last_n_draws:
+            dates = df.date.drop_duplicates().nlargest(last_n_draws)
+            df = df[df.date.isin(dates)]
         self.df = df.copy()
         self.budget = budget
         self.wheel = wheel

@@ -5,6 +5,10 @@ import time
 import pandas as pd
 from tabulate import tabulate
 from datetime import datetime
+from multiprocessing import Pool, cpu_count
+
+# Force unbuffered output
+sys.stdout.reconfigure(line_buffering=True) if hasattr(sys.stdout, 'reconfigure') else None
 
 # Try to import matplotlib, but continue if it fails
 try:
@@ -25,10 +29,51 @@ from lotto.strategies.combined import CombinedStrategy
 from lotto.evaluation.backtest import Backtest
 from lotto.evaluation.metrics import evaluate_strategy
 
-def run_all_backtests(df, budget, wheel=None, past_draws=100, kelly_fraction=0.25, 
-                      start_index=None, end_index=None, step=1):
+def run_single_strategy_backtest(args):
+    """Worker function to run a single strategy backtest (for parallel execution)."""
+    name, strategy_class, df, budget, wheel, past_draws, kelly_fraction, start_index, end_index, step = args
+
+    print(f"\n[STARTED] Backtesting {name.upper()} strategy...")
+    sys.stdout.flush()
+
+    backtest = Backtest(
+        df, strategy_class, budget, wheel=wheel,
+        last_n_draws=past_draws, kelly_fraction=kelly_fraction
+    )
+
+    # Time the execution
+    start_time = time.time()
+
+    results = backtest.run(
+        start_index=start_index,
+        end_index=end_index,
+        step=step,
+        verbose=True
+    )
+
+    end_time = time.time()
+    execution_time = end_time - start_time
+
+    # Calculate time per test
+    time_per_test = execution_time / results['total_tests'] if results['total_tests'] > 0 else 0
+
+    evaluation = evaluate_strategy(results)
+
+    print(f"  [COMPLETED] {name} strategy in {execution_time:.1f} seconds ({time_per_test:.3f}s per test)")
+    print(f"  ROI: {results['overall_roi']*100:.2f}%, Win Rate: {results['win_rate']*100:.2f}%")
+    sys.stdout.flush()
+
+    if results['overall_roi'] > 10.0:
+        print(f"  WARNING: Unusually high ROI detected in {name} strategy. Verify results.")
+        print(f"    Tests: {results['total_tests']}, Investment: €{results['total_investment']:.2f}, Winnings: €{results['total_winnings']:.2f}")
+        sys.stdout.flush()
+
+    return name, results, evaluation
+
+def run_all_backtests(df, budget, wheel=None, past_draws=100, kelly_fraction=0.25,
+                      start_index=None, end_index=None, step=1, parallel=True):
     """Run backtests for all strategies and return a comparison of results."""
-    
+
     # All strategies to test
     strategies = {
         'standard': StandardStrategy,
@@ -37,53 +82,48 @@ def run_all_backtests(df, budget, wheel=None, past_draws=100, kelly_fraction=0.2
         'properties': PropertiesStrategy,
         'combined': CombinedStrategy
     }
-    
+
     # Store results for each strategy
     all_results = {}
     all_evaluations = {}
-    
-    # Total number of strategies
-    total_strategies = len(strategies)
-    current_strategy = 0
-    
-    # Run backtest for each strategy
-    for name, strategy_class in strategies.items():
-        current_strategy += 1
-        print(f"\n[{current_strategy}/{total_strategies}] Backtesting {name.upper()} strategy...")
-        
-        backtest = Backtest(
-            df, strategy_class, budget, wheel=wheel,
-            last_n_draws=past_draws, kelly_fraction=kelly_fraction
-        )
-        
-        # Time the execution
-        start_time = time.time()
-        
-        results = backtest.run(
-            start_index=start_index,
-            end_index=end_index,
-            step=step,
-            verbose=True
-        )
-        
-        end_time = time.time()
-        execution_time = end_time - start_time
-        
-        # Calculate time per test
-        time_per_test = execution_time / results['total_tests'] if results['total_tests'] > 0 else 0
-        
-        evaluation = evaluate_strategy(results)
-        
-        all_results[name] = results
-        all_evaluations[name] = evaluation
-        
-        print(f"  Completed {name} strategy in {execution_time:.1f} seconds ({time_per_test:.2f}s per test)")
-        print(f"  ROI: {results['overall_roi']*100:.2f}%, Win Rate: {results['win_rate']*100:.2f}%")
-        
-        if results['overall_roi'] > 10.0:
-            print(f"  WARNING: Unusually high ROI detected in {name} strategy. Verify results.")
-            print(f"    Tests: {results['total_tests']}, Investment: €{results['total_investment']:.2f}, Winnings: €{results['total_winnings']:.2f}")
-    
+
+    if parallel:
+        # Parallel execution
+        num_cores = min(cpu_count(), len(strategies))
+        print(f"\nUsing {num_cores} CPU cores for parallel backtesting...")
+        sys.stdout.flush()
+
+        # Prepare arguments for each worker
+        worker_args = [
+            (name, strategy_class, df, budget, wheel, past_draws, kelly_fraction, start_index, end_index, step)
+            for name, strategy_class in strategies.items()
+        ]
+
+        # Run in parallel
+        with Pool(processes=num_cores) as pool:
+            results_list = pool.map(run_single_strategy_backtest, worker_args)
+
+        # Collect results
+        for name, results, evaluation in results_list:
+            all_results[name] = results
+            all_evaluations[name] = evaluation
+    else:
+        # Sequential execution (original behavior)
+        total_strategies = len(strategies)
+        current_strategy = 0
+
+        for name, strategy_class in strategies.items():
+            current_strategy += 1
+            print(f"\n[{current_strategy}/{total_strategies}] Backtesting {name.upper()} strategy...")
+            sys.stdout.flush()
+
+            _, results, evaluation = run_single_strategy_backtest(
+                (name, strategy_class, df, budget, wheel, past_draws, kelly_fraction, start_index, end_index, step)
+            )
+
+            all_results[name] = results
+            all_evaluations[name] = evaluation
+
     return all_results, all_evaluations
 
 def create_comparison_table(all_evaluations):
@@ -102,8 +142,8 @@ def create_comparison_table(all_evaluations):
     
     # Rename columns for clarity
     df.columns = [
-        'ROI', 'Win Rate', 'Sharpe Ratio', 'Max Drawdown', 
-        'Avg. Bet Size', 'Total Bets'
+        'ROI', 'Profitable active dates', 'Mean/SD per active date', 'Prefunded drawdown',
+        'Avg. ticket stake', 'Tickets'
     ]
     
     # Rename index for display
@@ -185,7 +225,9 @@ def create_detailed_report(all_results, all_evaluations, save_path=None):
     
     for strategy_name, results in all_results.items():
         report += f"### {strategy_name.capitalize()} Strategy\n\n"
-        report += f"- Total Tests: {results['total_tests']}\n"
+        report += f"- Ticket hits: {results['hits']} (chance expectation {results['expected_hits']:.2f})\n"
+        report += f"- Expected gross winnings on identical stakes: €{results['expected_winnings']:.2f}\n"
+        report += f"- Scored dates: {results['total_tests']}\n"
         report += f"- Total Investment: €{results['total_investment']:.2f}\n"
         report += f"- Total Winnings: €{results['total_winnings']:.2f}\n"
         report += f"- Total Profit: €{results['total_profit']:.2f}\n"
@@ -207,75 +249,79 @@ def main():
     parser.add_argument('budget', type=float, help='Budget for betting in euros')
     parser.add_argument('--wheel', type=str, help='Specific wheel to focus on (default: all wheels)')
     parser.add_argument('--past_draws', type=int, default=100, 
-                        help='Number of past draws to consider for each test (default: 100)')
+                        help='Number of complete prior draw dates (default: 100)')
     parser.add_argument('--kelly_fraction', type=float, default=0.25, 
                         help='Fraction of Kelly criterion to use (default: 0.25)')
-    parser.add_argument('--start_index', type=int, help='Starting index for backtest (default: past_draws + 10)')
-    parser.add_argument('--end_index', type=int, help='Ending index for backtest (default: all available data)')
-    parser.add_argument('--step', type=int, default=1, help='Step size for backtest iterations (default: 1)')
+    parser.add_argument('--start_index', type=int, help='First date index to score (default: past_draws)')
+    parser.add_argument('--end_index', type=int, help='Exclusive ending date index (default: all dates)')
+    parser.add_argument('--step', type=int, default=1, help='Step size in draw dates (default: 1)')
     parser.add_argument('--save_report', type=str, help='Path to save detailed report (markdown format)')
     parser.add_argument('--save_plot', type=str, help='Path to save performance plot')
-    
+    parser.add_argument('--parallel', action='store_true', default=True, help='Run strategies in parallel (default: True)')
+    parser.add_argument('--no-parallel', dest='parallel', action='store_false', help='Disable parallel processing')
+
     args = parser.parse_args()
-    
+
     # Load and preprocess data
     print(f"[1/4] Loading data from {args.data_path}...")
+    sys.stdout.flush()
     start_time = time.time()
     df = load_and_preprocess(args.data_path)
     load_time = time.time() - start_time
     print(f"Data loaded: {len(df)} records ({load_time:.1f}s)")
-    
+    sys.stdout.flush()
+
     # Run all backtests
     print(f"\n[2/4] Running backtests for all strategies...")
-    print(f"Test configuration: budget=€{args.budget}, past_draws={args.past_draws}, kelly={args.kelly_fraction}")
+    print(f"Test configuration: budget=€{args.budget}, past_draws={args.past_draws}, kelly={args.kelly_fraction}, step={args.step}")
     if args.wheel:
         print(f"Focusing on wheel: {args.wheel}")
+    print(f"Parallel processing: {'Enabled' if args.parallel else 'Disabled'}")
+    sys.stdout.flush()
     backtest_start = time.time()
     all_results, all_evaluations = run_all_backtests(
         df, args.budget, wheel=args.wheel,
         past_draws=args.past_draws, kelly_fraction=args.kelly_fraction,
-        start_index=args.start_index, end_index=args.end_index, step=args.step
+        start_index=args.start_index, end_index=args.end_index, step=args.step,
+        parallel=args.parallel
     )
     backtest_time = time.time() - backtest_start
     print(f"\nAll backtests completed in {backtest_time:.1f} seconds")
-    
+    sys.stdout.flush()
+
     # Create comparison table
     print(f"\n[3/4] Generating comparison reports...")
+    sys.stdout.flush()
     comparison_df = create_comparison_table(all_evaluations)
-    
+
     # Display table
     print("\n===== STRATEGY COMPARISON =====")
     print(tabulate(comparison_df, headers='keys', tablefmt='grid'))
-    
-    # Find best strategy for each metric
-    raw_df = pd.DataFrame(all_evaluations).T
-    best_roi = raw_df['roi'].idxmax()
-    best_win_rate = raw_df['win_rate'].idxmax()
-    best_sharpe = raw_df['sharpe_ratio'].idxmax()
-    least_drawdown = raw_df['max_drawdown'].idxmin()
-    
-    print("\n===== BEST PERFORMING STRATEGIES =====")
-    print(f"Best ROI: {best_roi.capitalize()} ({raw_df.loc[best_roi, 'roi']*100:.2f}%)")
-    print(f"Best Win Rate: {best_win_rate.capitalize()} ({raw_df.loc[best_win_rate, 'win_rate']*100:.2f}%)")
-    print(f"Best Risk-Adjusted Return (Sharpe): {best_sharpe.capitalize()} ({raw_df.loc[best_sharpe, 'sharpe_ratio']:.4f})")
-    print(f"Lowest Drawdown: {least_drawdown.capitalize()} ({raw_df.loc[least_drawdown, 'max_drawdown']*100:.2f}%)")
-    
+    sys.stdout.flush()
+
+    # Aggregate returns can be dominated by a single rare payout.
+    for name, result in all_results.items():
+        print(f"{name}: {result['active_dates']}/{result['total_tests']} active dates, "
+              f"{result['hits']} winning tickets vs {result['expected_hits']:.2f} expected, "
+              f"€{result['total_winnings']:.2f} gross vs €{result['expected_winnings']:.2f} expected")
+
     # Create and save plot if requested
     if any(result['total_tests'] > 0 for result in all_results.values()):
         if args.save_plot:
             print(f"\nSaving performance plot to {args.save_plot}...")
+            sys.stdout.flush()
             plot_performance_comparison(all_results, args.save_plot)
-        else:
-            print("\nPlot the performance comparison? (y/n)")
-            if input().lower() == 'y':
-                plot_performance_comparison(all_results)
     
     # Create and save detailed report if requested
     if args.save_report:
         print(f"\nSaving detailed report to {args.save_report}...")
+        sys.stdout.flush()
         create_detailed_report(all_results, all_evaluations, args.save_report)
-    
-    print("\nBacktesting complete!")
+        print(f"Report saved successfully!")
+        sys.stdout.flush()
+
+    print("\n[4/4] Backtesting complete!")
+    sys.stdout.flush()
 
 if __name__ == '__main__':
     main()

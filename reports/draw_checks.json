@@ -1,0 +1,56 @@
+{
+  "operator_sha256": "6af295a2365aae58e4bd83d15bba92d48327b4cbcf62d46bef0503eddfcc2aa1",
+  "comparison": {
+    "legacy_only_keys": [
+      "1946-09-07 Milano",
+      "1948-04-30 Napoli",
+      "1962-06-04 Roma",
+      "1962-12-10 Genova",
+      "1964-04-27 Firenze",
+      "1969-12-27 Torino"
+    ],
+    "operator_only_keys": [
+      "1946-09-07 Venezia",
+      "1948-05-01 Napoli",
+      "1962-06-02 Roma",
+      "1962-12-12 Genova",
+      "1964-04-25 Firenze",
+      "1969-12-28 Torino"
+    ],
+    "shared": 70495,
+    "legacy_only": 6,
+    "operator_only": 6,
+    "different_ball_order_or_set": 5,
+    "different_sets": [
+      "1969-12-27 Venezia",
+      "1946-09-07 Napoli",
+      "1946-09-07 Palermo",
+      "1946-09-07 Roma",
+      "1946-09-07 Torino"
+    ]
+  },
+  "historical": {
+    "draws": 98712,
+    "dates": 10616,
+    "wheels": 10,
+    "first": "1871-01-07",
+    "last": "2025-03-20",
+    "marginal_chi2": 118.66513922855796,
+    "marginal_asymptotic_p": 0.01949368665614865,
+    "diagnostic_family_size": 511,
+    "marginal_bonferroni_p": 1,
+    "min_runs_bonferroni_p": 1,
+    "min_lag_bonferroni_p": 0.13048205594476608,
+    "wheel_pairs": 414661,
+    "shared_number_pairs": 104663,
+    "observed_overlap": 0.2524061823995987,
+    "chance_overlap": 0.2536504362256955,
+    "completed_within_wheel_gaps": 492660,
+    "mean_gap": 17.969630170908943,
+    "chance_mean_uncensored_gap": 18,
+    "decades": 16,
+    "number_81_above_expectation_decades": 11,
+    "number_36_above_expectation_decades": 3,
+    "adjacent_decade_mean_correlation": 0.05198436112390743
+  }
+}

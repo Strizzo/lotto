@@ -1,6 +1,6 @@
 from collections import defaultdict, Counter
 from lotto.analysis.base import BaseAnalysis
-from lotto.constants import NUMBERS_PER_DRAW
+from lotto.constants import TOTAL_NUMBERS, NUMBERS_PER_DRAW
 
 class SequentialDependencyAnalysis(BaseAnalysis):
     """Analyze if numbers in one draw influence the next draw."""
@@ -42,7 +42,6 @@ class SequentialDependencyAnalysis(BaseAnalysis):
         
         # Calculate conditional probabilities
         patterns = {}
-        from lotto.constants import TOTAL_NUMBERS, NUMBERS_PER_DRAW
         
         for num, future_nums in transitions.items():
             for future_num, count in future_nums.items():

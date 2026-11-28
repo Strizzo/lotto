@@ -10,14 +10,14 @@ def kelly_criterion(edge, odds):
     - Fraction of bankroll to bet (0 to 1)
     """
     # If negative edge, don't bet
-    if edge <= 0:
+    if edge <= 0 or odds <= 1:
         return 0
     
     # Kelly formula: f* = (bp - q)/b
     # where b = odds-1, p = prob of winning, q = prob of losing
-    # Simplifies to: f* = edge/odds
+    # Simplifies to: f* = edge/(odds-1)
     
-    return edge / odds
+    return min(1.0, edge / (odds - 1))
 
 def normalize_kelly_fractions(bets, max_total=1.0):
     """
@@ -51,7 +51,7 @@ def allocate_budget(bets, budget, min_bet=None):
     Parameters:
     - bets: List of bet dictionaries with kelly_fraction
     - budget: Total budget to allocate
-    - min_bet: Minimum bet amount (default: 0.5% of budget, min €0.10)
+    - min_bet: Minimum bet amount (default: 0.1% of budget, min €0.05)
 
     Returns:
     - List of bets with allocated amounts
@@ -70,4 +70,11 @@ def allocate_budget(bets, budget, min_bet=None):
     # Filter out bets with amounts less than min_bet
     filtered_bets = [bet for bet in bets if bet['amount'] >= min_bet]
 
+    # Cent rounding can push a fully allocated portfolio over budget.
+    excess = sum(round(b['amount'] * 100) for b in filtered_bets) - int(round(budget * 100))
+    if excess > 0:
+        by_rounding = sorted(filtered_bets, key=lambda b: b['amount'] - budget * b['kelly_fraction'], reverse=True)
+        for bet in by_rounding[:excess]:
+            bet['amount'] = round(bet['amount'] - 0.01, 2)
+        filtered_bets = [bet for bet in filtered_bets if bet['amount'] >= min_bet]
     return filtered_bets

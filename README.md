@@ -1,68 +1,32 @@
-# Italian Lotto Analysis
+# Can historical draws predict the Italian Lotto?
 
-A comprehensive toolkit for analyzing Italian Lotto draws and generating betting strategies based on statistical patterns.
+On the 3,883 wheel-draws after the original study ended, the best of four rules picked at least one winning number **26.14%** of the time. Five numbers chosen uniformly at random would succeed **25.37%** of the time. The difference was compatible with chance after accounting for testing four rules (Holm-adjusted *p* = 0.551). The study covers number frequencies, absence and repetition. The draw-generating mechanism remains unknown from this experiment.
 
-## Disclaimer
+![Hit rates and individual 95% exact intervals on 3,883 new wheel-draws, with the fair-draw probability marked at 25.37%.](reports/replication.png)
 
-This project is for educational and research purposes only. And for fun especially. Lotteries have negative expected value by design, and no strategy can guarantee profits. Always gamble responsibly and be aware of the risks involved, or better yet do not gamble at all.
+The project began with 98,712 regional wheel-draws from January 1871 to March 2025. An audit of the original experiments found same-date information leakage and an incorrect chance baseline. The revised study also replays the five original betting portfolios, tracking their hits and gross winnings against the chance expectation for their actual tickets. [Findings and limitations](docs/findings.md) · [Evaluation protocol](docs/protocol.md)
 
-## Overview
+## Reproduce the results
 
-This project implements various analysis techniques to identify potential patterns in Italian Lotto draws. While lotteries are designed to be random, this project explores the hypothesis that there might be exploitable non-randomness in the draws.
-
-## Features
-
-- **Multiple Analysis Techniques**:
-  - Frequency Analysis: Analyzes how often certain combinations appear
-  - Gap Analysis: Studies the time between appearances of combinations
-  - Hot/Cold Analysis: Identifies numbers that appear more/less frequently than expected
-  - Cyclical Pattern Analysis: Looks for numbers that appear in regular cycles
-  - Number Properties Analysis: Examines biases toward certain number properties
-
-- **Strategy Generation**:
-  - Standard Strategy: Based on frequency and gap analysis
-  - Hot/Cold Strategy: Bets on combinations of hot numbers
-  - Cycles Strategy: Bets on numbers predicted to appear soon based on cycles
-  - Properties Strategy: Bets on number combinations with biased properties
-  - Combined Strategy: Integrates results from all strategies
-
-- **Backtesting Framework**:
-  - Test strategies on historical data
-  - Comprehensive performance metrics
-  - Customizable test parameters
-
-## Installation
+Run from the repository root. The published run used Python 3.12.3, NumPy 2.3.3, pandas 2.3.3, SciPy 1.16.2 and Matplotlib 3.10.7.
 
 ```bash
-# Clone the repository
-git clone https://github.com/Strizzo/lotto.git
-cd lotto
-
-# Create and activate a virtual environment
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-
-# Install dependencies
-pip install -e .
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+curl -fL https://www.brightstarlottery.it/STORICO_ESTRAZIONI_LOTTO/storico.zip -o /tmp/italian-lotto-storico.zip
+python -m scripts.audit_draws /tmp/italian-lotto-storico.zip > reports/draw_checks.json
+python -m scripts.audit_predictions /tmp/italian-lotto-storico.zip reports/prediction_scores.csv --plot reports/replication.png
+python -m scripts.audit_portfolios /tmp/italian-lotto-storico.zip reports/portfolio_dates.csv --workers 4
 ```
 
-## Usage
+The operator appends to its ZIP. The reader selects records through **2026-11-27** and checks their normalized SHA-256, so changes to the audited history are visible. The original regional CSV remains versioned with its extraction order intact. Both inputs store five distinct integers from 1 to 90 per valid wheel and date. [Official archive](https://www.lotto-italia.it/lotto/estratti-ruote) · [Source of regional draws](https://www.lotteria-nazionale.com/lotto/estrazioni/archivio-2025)
 
-### Generate Betting Recommendations
+For a short portfolio replay on the bundled data:
 
 ```bash
-python scripts/propose_bet.py data/italian_lotto_results.csv 100 --strategy combined
+python -m scripts.backtest data/italian_lotto_results.csv 100 --strategy cycles --wheel Roma --past_draws 25 --end_index 125
 ```
 
-### Backtest a Strategy
-
-```bash
-python scripts/backtest.py data/italian_lotto_results.csv 100 --strategy hot_cold --past_draws 200
-```
-
-## Data Format
-
-The system expects a CSV file with the following columns:
-- `date`: Date of the draw (YYYY-MM-DD format)
-- `wheel`: Name of the wheel (Bari, Cagliari, etc.)
-- `number1` through `number5`: The five numbers drawn
+The date index is zero-based and the upper bound is exclusive. The example scores 100 Rome draws after a 25-draw warmup. Monetary amounts are simulated using the project's fixed, gross payout schedule.

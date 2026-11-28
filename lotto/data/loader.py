@@ -1,42 +1,36 @@
+import numpy as np
 import pandas as pd
-from lotto.constants import NUMBERS_PER_DRAW
+
+from lotto.constants import NUMBERS_PER_DRAW, TOTAL_NUMBERS, WHEEL_NAMES
+
+
+NUMBER_COLUMNS = [f'number{i}' for i in range(1, NUMBERS_PER_DRAW + 1)]
+
 
 def load_data(filepath):
-    """Load historical Italian Lotto data from a CSV file."""
-    df = pd.read_csv(filepath)
-    # Ensure date is parsed correctly
-    df['date'] = pd.to_datetime(df['date'])
-    return df
+    """Read a wheel-draw CSV and parse its draw dates."""
+    return pd.read_csv(filepath, parse_dates=['date'])
+
 
 def preprocess_data(df):
-    """Preprocess the data to ensure it's in the correct format."""
-    # Ensure numbers are integers
-    for i in range(1, NUMBERS_PER_DRAW + 1):
-        col_name = f'number{i}'
-        if col_name in df.columns:
-            df[col_name] = df[col_name].astype(int)
+    """Remove all-zero placeholders. Reject ambiguous or malformed draws."""
+    draws = df[['date', 'wheel', *NUMBER_COLUMNS]].copy()
+    draws['date'] = pd.to_datetime(draws['date'], errors='raise')
+    if draws.date.isna().any() or not draws.date.eq(draws.date.dt.normalize()).all():
+        raise ValueError("Expected a calendar date for each draw")
+    if not draws.wheel.isin(WHEEL_NAMES).all() or draws.duplicated(['date', 'wheel']).any():
+        raise ValueError("Unknown wheel or duplicate date/wheel key")
+    values = draws[NUMBER_COLUMNS].apply(pd.to_numeric, errors='raise')
+    present = ~values.eq(0).all(axis=1)
+    values = values.loc[present].to_numpy(dtype=float)
+    if (not np.isfinite(values).all() or not (values == np.floor(values)).all()
+            or (values < 1).any() or (values > TOTAL_NUMBERS).any()
+            or (np.diff(np.sort(values, axis=1), axis=1) == 0).any()):
+        raise ValueError("Expected five distinct integers in 1..90 or five zero placeholders")
+    draws = draws.loc[present].copy()
+    draws[NUMBER_COLUMNS] = values.astype(int)
+    return draws.sort_values(['date', 'wheel'], ascending=[False, True]).reset_index(drop=True)
 
-    # Filter out invalid rows (zeros or numbers outside 1-90 range)
-    # This handles historical data where some wheels didn't exist yet
-    valid_mask = True
-    for i in range(1, NUMBERS_PER_DRAW + 1):
-        col_name = f'number{i}'
-        if col_name in df.columns:
-            valid_mask = valid_mask & (df[col_name] >= 1) & (df[col_name] <= 90)
-
-    rows_before = len(df)
-    df = df[valid_mask].copy()
-    rows_after = len(df)
-
-    if rows_before != rows_after:
-        print(f"Data cleaning: removed {rows_before - rows_after} invalid rows (zeros or out-of-range numbers)")
-
-    # Sort by date (most recent first)
-    df = df.sort_values('date', ascending=False)
-
-    return df
 
 def load_and_preprocess(filepath):
-    """Load and preprocess data in a single function."""
-    df = load_data(filepath)
-    return preprocess_data(df)
+    return preprocess_data(load_data(filepath))

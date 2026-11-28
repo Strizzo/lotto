@@ -1,10 +1,8 @@
-from itertools import combinations
-from scipy.special import comb as binom
 from lotto.strategies.base import BaseStrategy
 from lotto.analysis.frequency import FrequencyAnalysis
 from lotto.analysis.properties import NumberPropertiesAnalysis
 from lotto.strategies.kelly import kelly_criterion, normalize_kelly_fractions, allocate_budget
-from lotto.constants import PAYOUTS, BET_TYPES, TOTAL_NUMBERS, PRIME_NUMBERS, FIBONACCI_NUMBERS
+from lotto.constants import PAYOUTS, BET_TYPES, PRIME_NUMBERS, FIBONACCI_NUMBERS
 
 class PropertiesStrategy(BaseStrategy):
     """

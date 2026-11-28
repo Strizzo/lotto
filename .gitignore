@@ -49,3 +49,7 @@ reports/*.png
 
 # Jupyter
 .ipynb_checkpoints/
+
+/.venv/
+/data/snapshots/
+!reports/replication.png

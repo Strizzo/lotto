@@ -1,6 +1,7 @@
 from collections import Counter
 from lotto.analysis.base import BaseAnalysis
-from lotto.utils.combinatorics import get_draw_combinations
+from itertools import combinations
+from lotto.data.loader import NUMBER_COLUMNS
 
 class FrequencyAnalysis(BaseAnalysis):
     """
@@ -19,14 +20,10 @@ class FrequencyAnalysis(BaseAnalysis):
     def analyze(self):
         """Perform frequency analysis."""
         # Generate all combinations for each draw
-        all_combs = []
-        for _, row in self.df.iterrows():
-            combs = get_draw_combinations(row, self.k)
-            all_combs.extend(combs)
-        
-        # Count frequencies
-        frequencies = Counter(all_combs)
-        
+        frequencies = Counter()
+        for draw in self.df[NUMBER_COLUMNS].itertuples(index=False, name=None):
+            frequencies.update(combinations(sorted(draw), self.k))
+
         # Calculate total number of draws
         n_draws = len(self.df)
         

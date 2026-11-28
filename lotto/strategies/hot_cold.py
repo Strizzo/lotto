@@ -2,8 +2,9 @@ from itertools import combinations
 from lotto.strategies.base import BaseStrategy
 from lotto.analysis.hot_cold import HotColdAnalysis
 from lotto.strategies.kelly import kelly_criterion, normalize_kelly_fractions, allocate_budget
-from lotto.constants import PAYOUTS, BET_TYPES, NUMBERS_PER_DRAW, TOTAL_NUMBERS
-from scipy.special import comb as scipy_comb
+from lotto.constants import PAYOUTS, BET_TYPES
+from lotto.utils.combinatorics import ticket_probability
+from lotto.analysis.frequency import FrequencyAnalysis
 
 
 class HotColdStrategy(BaseStrategy):
@@ -52,35 +53,14 @@ class HotColdStrategy(BaseStrategy):
                     continue
 
                 # Generate combinations of hot numbers
-                hot_combinations = list(combinations(sorted(hot_numbers), k))
-
-                # Use frequency analysis approach similar to StandardStrategy
-                # Calculate actual observed frequency for hot number combinations
-                from lotto.utils.combinatorics import get_draw_combinations
-                from collections import Counter
-
-                # Count how often these hot combinations appear
-                all_combs = []
-                for _, row in wheel_df.iterrows():
-                    combs = get_draw_combinations(row, k)
-                    all_combs.extend(combs)
-
-                frequencies = Counter(all_combs)
-                n_draws = len(wheel_df)
-
-                # Calculate expected value for each hot combination
-                for comb in hot_combinations:
-                    # Get observed frequency (or 0 if never seen)
-                    observed_count = frequencies.get(comb, 0)
-                    frequency = observed_count / n_draws if n_draws > 0 else 0
-
-                    # Use frequency as probability estimate (like StandardStrategy)
-                    if frequency > 0:
-                        prob = frequency
-                    else:
-                        # If never seen, use small boost over theoretical
-                        theoretical_prob = 1 / scipy_comb(TOTAL_NUMBERS, k)
-                        prob = theoretical_prob * 2  # 2x boost for hot combinations
+                frequencies = FrequencyAnalysis(wheel_df, k=k, last_n_draws=self.last_n_draws).analyze()
+                unseen_prob = 2 * ticket_probability(k)
+                if unseen_prob * payout > 1:
+                    candidates = combinations(sorted(hot_numbers), k)
+                else:
+                    candidates = sorted(c for c in frequencies if hot_numbers.issuperset(c))
+                for comb in candidates:
+                    prob = frequencies.get(comb, unseen_prob)
 
                     # Calculate expected value
                     ev = (prob * payout) - 1

@@ -1,5 +1,7 @@
+from functools import lru_cache
+from math import comb
 from itertools import combinations
-from lotto.constants import NUMBERS_PER_DRAW
+from lotto.constants import NUMBERS_PER_DRAW, TOTAL_NUMBERS
 
 def get_combinations(numbers, k):
     """Generate all possible combinations of size k from the set of numbers."""
@@ -13,3 +15,9 @@ def get_draw_combinations(draw_row, k):
 def generate_all_possible_combinations(k):
     """Generate all possible combinations of k numbers from 1-90."""
     return list(combinations(range(1, 91), k))
+
+
+@lru_cache(maxsize=None)
+def ticket_probability(k):
+    """Chance that all k specified numbers occur in a fair five-number draw."""
+    return comb(NUMBERS_PER_DRAW, k) / comb(TOTAL_NUMBERS, k)

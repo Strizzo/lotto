@@ -8,10 +8,9 @@ setup(
         "pandas>=1.3.0",
         "numpy>=1.20.0",
         "scipy>=1.7.0",
+        "tabulate>=0.8",
     ],
-    author="Your Name",
-    author_email="your.email@example.com",
-    description="Italian Lotto betting strategy analysis",
+    description="Walk-forward evaluation of historical Italian Lotto draws",
     keywords="lottery, italian lotto, betting, statistics",
     python_requires=">=3.8",
 )

@@ -10,7 +10,7 @@ def calculate_win_rate(results):
         return 0
     return sum(1 for r in results if r['profit'] > 0) / len(results)
 
-def calculate_sharpe_ratio(returns, risk_free_rate=0.01):
+def calculate_sharpe_ratio(returns, risk_free_rate=0.01, periods_per_year=252):
     """
     Calculate Sharpe Ratio for a series of returns.
     Higher is better, generally >1 is good.
@@ -29,7 +29,7 @@ def calculate_sharpe_ratio(returns, risk_free_rate=0.01):
     returns = np.array(returns)
     
     # Calculate excess returns
-    excess_returns = returns - (risk_free_rate / 252)  # Daily risk-free rate
+    excess_returns = returns - (risk_free_rate / periods_per_year)  # Daily risk-free rate
     
     # Calculate Sharpe Ratio
     if np.std(excess_returns) == 0:
@@ -38,7 +38,7 @@ def calculate_sharpe_ratio(returns, risk_free_rate=0.01):
     sharpe = np.mean(excess_returns) / np.std(excess_returns)
     
     # Annualize (assuming daily returns)
-    sharpe_annualized = sharpe * np.sqrt(252)
+    sharpe_annualized = sharpe * np.sqrt(periods_per_year)
     
     return sharpe_annualized
 
@@ -77,13 +77,13 @@ def evaluate_strategy(backtest_results):
     Returns:
     - Dictionary with evaluation metrics
     """
-    if not backtest_results or not backtest_results['detailed_results']:
+    if not backtest_results or not backtest_results.get('tickets'):
         return {
-            'roi': 0,
-            'win_rate': 0,
-            'sharpe_ratio': 0,
-            'max_drawdown': 0,
-            'avg_bet_size': 0,
+            'roi': np.nan,
+            'win_rate': np.nan,
+            'sharpe_ratio': np.nan,
+            'max_drawdown': np.nan,
+            'avg_bet_size': np.nan,
             'total_bets': 0
         }
     
@@ -110,10 +110,10 @@ def evaluate_strategy(backtest_results):
     evaluation = {
         'roi': backtest_results['overall_roi'],
         'win_rate': backtest_results['win_rate'],
-        'sharpe_ratio': calculate_sharpe_ratio(returns) if returns else 0,
+        'sharpe_ratio': calculate_sharpe_ratio(returns, risk_free_rate=0, periods_per_year=1) if returns else 0,
         'max_drawdown': calculate_max_drawdown(cumulative_returns) if cumulative_returns else 0,
-        'avg_bet_size': backtest_results['total_investment'] / len(detailed) if detailed else 0,
-        'total_bets': len(detailed)
+        'avg_bet_size': backtest_results['total_investment'] / backtest_results['tickets'] if backtest_results['tickets'] else 0,
+        'total_bets': backtest_results['tickets']
     }
     
     return evaluation
