@@ -1,6 +1,8 @@
 # Can historical draws predict the Italian Lotto?
 
-On the 3,883 wheel-draws after the original study ended, the best of four rules picked at least one winning number **26.14%** of the time. Five numbers chosen uniformly at random would succeed **25.37%** of the time. The difference was compatible with chance after accounting for testing four rules (Holm-adjusted *p* = 0.551). The study covers number frequencies, absence and repetition. The draw-generating mechanism remains unknown from this experiment.
+**No. None of the four rules we tested showed a reliable advantage over chance in predicting the next draw on the same wheel.**
+
+Each rule picked five numbers and scored a hit if at least one appeared. Across the 3,883 wheel-draws after the historical cutoff, picking the five most frequent numbers from the previous 250 draws scored highest. It hit **1,015 times (26.14%)**, against **985 hits expected by chance (25.37%)**. A difference this large is compatible with chance after accounting for all four rules (Holm-adjusted *p* = 0.551). The sample leaves room for small effects.
 
 ![Hit rates and individual 95% exact intervals on 3,883 new wheel-draws, with the fair-draw probability marked at 25.37%.](reports/replication.png)
 
